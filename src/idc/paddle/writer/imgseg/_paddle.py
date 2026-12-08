@@ -4,7 +4,7 @@ from typing import List
 
 from wai.logging import LOGGING_WARNING
 
-from seppl.variables import InputBasedVariableSupporter, variable_list
+from seppl.variables import InputBasedVariableSupporter, variable_list, MetaDataBasedVariableSupporter
 from kasperl.api import make_list, SplittableStreamWriter, AnnotationsOnlyWriter, \
     add_annotations_only_writer_param
 from idc.api import ImageSegmentationData, save_image, imgseg_to_indexedpng
@@ -19,7 +19,7 @@ DEFAULT_IMAGES_RELATIVE_PATH = "img"
 DEFAULT_ANNOTATIONS_RELATIVE_PATH = "ann"
 
 
-class PaddleImageSegmentationWriter(SplittableStreamWriter, AnnotationsOnlyWriter, InputBasedVariableSupporter):
+class PaddleImageSegmentationWriter(SplittableStreamWriter, AnnotationsOnlyWriter, InputBasedVariableSupporter, MetaDataBasedVariableSupporter):
 
     def __init__(self, output_dir: str = None, files: str = None, labels: str = None, img_relative_path: str = None,
                  ann_relative_path: str = None, palette: str = None, annotations_only: bool = None, separator: str = None,
@@ -67,7 +67,7 @@ class PaddleImageSegmentationWriter(SplittableStreamWriter, AnnotationsOnlyWrite
         self._files = None
         self._palette_list = None
         self._labels = None
-        self._output_dir_created = False
+        self._output_dir_created = None
 
     def name(self) -> str:
         """
@@ -140,7 +140,7 @@ class PaddleImageSegmentationWriter(SplittableStreamWriter, AnnotationsOnlyWrite
         Initializes the processing, e.g., for opening files or databases.
         """
         super().initialize()
-        self._output_dir_created = False
+        self._output_dir_created = set()
         if self.files is None:
             self.files = DEFAULT_FILE_LIST
         if self.labels is None:
@@ -163,12 +163,12 @@ class PaddleImageSegmentationWriter(SplittableStreamWriter, AnnotationsOnlyWrite
 
         :param data: the data to write (single record or iterable of records)
         """
-        output_dir = self.session.expand_variables(self.output_dir)
-        if (not self._output_dir_created) and (not os.path.exists(output_dir)):
-            self._output_dir_created = True
-            self.logger().info("Creating output dir: %s" % output_dir)
-            os.makedirs(output_dir)
         for item in make_list(data):
+            output_dir = self.session.expand_variables(self.output_dir, metadata=item.get_metadata())
+            if (output_dir not in self._output_dir_created) and (not os.path.exists(output_dir)):
+                self._output_dir_created.add(output_dir)
+                self.logger().info("Creating output dir: %s" % output_dir)
+                os.makedirs(output_dir)
             split = ''
             if self.splitter is not None:
                 split = self.splitter.next(item=item.image_name)

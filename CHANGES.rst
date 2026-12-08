@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - using `seppl.variables` now
+- added support for metadata-based variables to some writers and filters via the `seppl.variables.MetaDataBasedVariableSupporter` mixin
 
 
 0.1.0 (2025-10-31)
